@@ -110,14 +110,14 @@ public static class IslandGameBuilder
         var spots = new Dictionary<string, Vector3>
         {
             // 道なりに見つかる
-            { "Lookout", Ground(IslandShape.Lookout.x - 2.2f, IslandShape.Lookout.z + 3f) },
+            { "Lookout", Ground(IslandShape.Lookout.x + 3f, IslandShape.Lookout.z - 8f) },
             { "Windmill", Ground(IslandShape.Windmill.x + 8f, IslandShape.Windmill.y - 7f) },
             { "Town", FindFreeSpot(terrain, town + new Vector2(-22f, 24f)) },
             { "GorgeBridge", bridge + Vector3.down * 2.2f + Vector3.up * FloatHeight },
             { "Summit", Ground(mountain.x, mountain.y) },
 
             // 寄り道の先にある
-            { "CliffFoot", FindFreeSpot(terrain, new Vector2(12f, -140f)) },
+            { "CliffFoot", FindFreeSpot(terrain, new Vector2(198f, -114f)) },
             { "UnderStoneBridge", new Vector3(-28f, IslandShape.WaterHeight + 0.7f, -75f) },
             { "GiantTree", FindFreeSpot(terrain, new Vector2(IslandShape.GiantTree.x + 11f, IslandShape.GiantTree.z - 11f)) },
             { "WaterfallGorge", GroundAt(IslandShape.Gorge[5]) },
@@ -194,6 +194,8 @@ public static class IslandGameBuilder
                 {
                     var p = new Vector2(x, z);
                     if (IslandShape.GetEdgeDistance(p) < 5f) continue;
+                    // 始まってすぐ通る岬から届くと、寄り道のごほうびにならないため除く
+                    if (IslandShape.IsCape(p)) continue;
 
                     float time = Vector2.Distance(p, new Vector2(islet.position.x, islet.position.z)) / GlideSpeed;
                     float height = IslandBuilder.ToGround(terrain, p).y;

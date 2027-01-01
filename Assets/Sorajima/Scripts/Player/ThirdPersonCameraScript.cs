@@ -56,6 +56,12 @@ public class ThirdPersonCameraScript : MonoBehaviour
     private float distanceVelocity;     // currentDistance の SmoothDamp が内部で使う速度
     private float yaw;                  // 左右の角度
     private float pitch = 15f;          // 上下の角度。＋で見下ろす
+    private bool isTurningToView;       // 景色の方へ、ひとりでに回っている途中か
+    private float viewYaw;              // 景色を見る左右の角度
+    private float viewPitch;            // 景色を見る上下の角度
+    private float viewSmoothTime;       // 景色の方へ向くまでの、おおよその時間（秒）
+    private float yawVelocity;          // SmoothDampAngle が内部で使う速度
+    private float pitchVelocity;        // SmoothDamp が内部で使う速度
     private float smoothedHeight;       // なめらかにした主人公の高さ
     private float heightVelocity;       // SmoothDamp が内部で使う速度
 
@@ -109,8 +115,29 @@ public class ThirdPersonCameraScript : MonoBehaviour
         const float DefaultPitch = 12f;
         yaw = target.eulerAngles.y;
         pitch = DefaultPitch;
+        isTurningToView = false;
         smoothedHeight = target.position.y;
         heightVelocity = 0f;
+    }
+
+    /// <summary> 景色の見える角度へ、smoothTime 秒くらいかけてゆっくり回る。カメラを操作すると、その場で止まる </summary>
+    public void TurnToView(float targetYaw, float targetPitch, float smoothTime)
+    {
+        isTurningToView = true;
+        viewYaw = targetYaw;
+        viewPitch = targetPitch;
+        viewSmoothTime = smoothTime;
+        yawVelocity = 0f;
+        pitchVelocity = 0f;
+    }
+
+    /// <summary> 景色の方へ、少しだけ近づく。ほぼ向き終わると止まる </summary>
+    private void UpdateView()
+    {
+        const float EndAngle = 0.3f;
+        yaw = Mathf.SmoothDampAngle(yaw, viewYaw, ref yawVelocity, viewSmoothTime);
+        pitch = Mathf.SmoothDamp(pitch, viewPitch, ref pitchVelocity, viewSmoothTime);
+        if (Mathf.Abs(Mathf.DeltaAngle(yaw, viewYaw)) < EndAngle && Mathf.Abs(pitch - viewPitch) < EndAngle) isTurningToView = false;
     }
 
     /// <summary> partner と主人公の2人が、横から映るように回り込む。partner を null にすると、いつもの動きに戻る </summary>
@@ -137,6 +164,8 @@ public class ThirdPersonCameraScript : MonoBehaviour
     private void UpdateAngles()
     {
         UpdateTalk();
+        bool isCameraTaken = talkPartner != null || (playerMove != null && playerMove.State == PlayerMoveState.Ride);
+        if (isCameraTaken) isTurningToView = false;
         if (talkPartner != null) return;
 
         // 飛射機に乗っている間は、飛んでいく方を後ろから見せる
@@ -165,6 +194,9 @@ public class ThirdPersonCameraScript : MonoBehaviour
         {
             look *= stickSpeed * Time.deltaTime;
         }
+
+        if (look != Vector2.zero) isTurningToView = false;
+        if (isTurningToView) UpdateView();
 
         yaw += look.x;
         pitch = Mathf.Clamp(pitch - look.y, minPitch, maxPitch);

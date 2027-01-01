@@ -16,6 +16,11 @@ public static class IslandShape
     private const float CoastRoughness = 70f;   // 島のふちの凸凹の大きさ
     public const float CliffWidth = 9f;         // ふちから何m内側で崖が始まるか
 
+    // 島の東に張り出した岬の設定。始まりの高台を町と山から離して、全部が1画面に収まるようにする
+    private const float CapeDegree = -19.5f;    // 岬の向き。0 が東、-90 が南
+    private const float CapeLength = 66f;       // 岬が張り出す長さ
+    private const float CapeHalfAngle = 16.5f;  // 一番張り出している部分の広さの半分（度）
+
     // 町の設定
     public static readonly Vector2 TownCenter = new Vector2(-125f, -100f);
     public const float TownRadius = 62f;        // 地面を完全に平らにする半径。この外側も、10m ほどはほぼ平らになる
@@ -103,14 +108,15 @@ public static class IslandShape
     public static readonly Vector3 SpireBridgeEnd = Vector3.MoveTowards(Spire, SpireBridgeStart + Vector3.up * 6f, 4.5f);
 
     // 物語の始まりの場所。森の小道を抜けると、町と山を一望できる高台に出る
-    public static readonly Vector3 Lookout = new Vector3(42f, 78f, -160f);
+    public static readonly Vector3 Lookout = new Vector3(228f, 70.2f, -125f);
     /// <summary> 始まりの場所から高台までの、森の中の小道。最後だけ坂を急にして、登りきるまで景色が見えないようにする </summary>
     public static readonly Vector3[] StartPath = CreateCurve(new[]
     {
-        new Vector3(128f, 62f, -157f), new Vector3(112f, 63f, -170f), new Vector3(92f, 65f, -179f), new Vector3(72f, 68f, -181f),
-        new Vector3(56f, 72.5f, -174f), Lookout,
+        new Vector3(240f, 62f, -34f), new Vector3(247f, 62.6f, -53f), new Vector3(251f, 63.6f, -73f), new Vector3(253f, 65f, -92f),
+        new Vector3(251f, 66.6f, -109f), new Vector3(243f, 68f, -122f), Lookout,
     });
-    private static readonly Vector2 LookoutDirection = new Vector2(-0.59f, 0.81f);     // 高台から見て、町と山のちょうど間の向き
+    private static readonly float[] LookoutDistances = GetLookoutDistances();     // 始まりの小道の点ごとの、高台までの道のり
+    public static readonly Vector2 LookoutDirection = new Vector2(-0.84f, 0.54f);     // 高台から見て、町と山のちょうど間の向き
 
     // 森の中心と半径。x と z が中心、w が半径
     private static readonly Vector4[] Forests =
@@ -148,11 +154,12 @@ public static class IslandShape
         CreateCurve(new[] { FromMountain(205f, 34f, 129f), FromMountain(214f, 43f, 123.5f), Camp }),
         // ⑥ 始まりの小道 → 高台
         StartPath,
-        // ⑦ 高台 → 平原の道。崖の中ほどを削って下りる。滑空しなくても、歩いて町へ向かえるようにする
+        // ⑦ 高台 → 風車の丘の道。崖の中ほどを削って下りる。滑空しなくても、歩いて町へ向かえるようにする
         CreateCurve(new[]
         {
-            Lookout, new Vector3(57f, 74.5f, -151f), new Vector3(80f, 66.5f, -154f), new Vector3(100f, 59f, -147f), new Vector3(108f, 52.5f, -133f),
-            new Vector3(92f, 47f, -116f), new Vector3(62f, 43f, -98f), new Vector3(35f, 42f, -62f),
+            // [重要] : 始まりの小道から約25mの所を通す。離すと崖との間に、落ちたら出られない溝ができる。近づけると小道の岩壁が削れる
+            Lookout, new Vector3(222f, 68.6f, -115f), new Vector3(227.5f, 65f, -101f), new Vector3(228f, 61f, -84f), new Vector3(226f, 57f, -67f),
+            new Vector3(218.5f, 52.5f, -50f), new Vector3(205.5f, 48f, -39f), new Vector3(188f, 45.5f, -42f), new Vector3(165f, 45f, -56f), new Vector3(146f, 51.5f, -65f), new Vector3(130f, 54.7f, -67f), new Vector3(117f, 55f, -69.5f), new Vector3(108f, 54.7f, -77.6f),
         }),
     };
 
@@ -212,7 +219,15 @@ public static class IslandShape
         float y = Mathf.Sin(angle);
         float large = Mathf.PerlinNoise(x * 1.3f + 10.3f, y * 1.3f + 20.7f) - 0.5f;
         float small = Mathf.PerlinNoise(x * 5f + 40.1f, y * 5f + 31.9f) - 0.5f;
-        return IslandRadius + large * CoastRoughness + small * CoastRoughness * 0.3f;
+        return IslandRadius + large * CoastRoughness + small * CoastRoughness * 0.3f + GetCapeRate(angle) * CapeLength;
+    }
+
+    /// <summary> 岬が一番張り出している向きで 1、岬のない向きで 0 になる割合を返す </summary>
+    private static float GetCapeRate(float angle)
+    {
+        const float BlendAngle = 13f;       // 何度かけて、元のふちへ戻すか
+        float degree = Mathf.Abs(Mathf.DeltaAngle(angle * Mathf.Rad2Deg, CapeDegree));
+        return 1f - Mathf.SmoothStep(0f, 1f, (degree - CapeHalfAngle) / BlendAngle);
     }
 
     /// <summary> 島のふちまでの距離を返す。島の外なら − になる </summary>
@@ -466,22 +481,20 @@ public static class IslandShape
         return local.magnitude < 60f && Vector2.Dot(local.normalized, LookoutDirection) > 0.45f;
     }
 
-    /// <summary> 始まりの小道を囲む森の中なら true を返す。高台の後ろ側だけを森にして、登りきるまで町と山を隠す </summary>
+    /// <summary> 始まりの小道を囲む森の中なら true を返す。高台の周りだけは木をなくして、登りきった所で景色が開けるようにする </summary>
     public static bool IsStartForest(Vector2 p)
     {
         const float Width = 21f;            // 小道から何m先まで木を生やすか。岩壁の上まで届かせる
         const float ClearingRadius = 10f;   // 始まりの場所の周りを開けておく広さ。木が近いと、最初の画面をふさぐ
-        if (GetDistance(p, StartPath[0]) < ClearingRadius) return false;
+        if (GetDistance(p, StartPath[0]) < ClearingRadius || GetEdgeDistance(p) < CliffWidth + 4f) return false;
 
-        Vector2 local = p - new Vector2(Lookout.x, Lookout.z);
-        if (Vector2.Dot(local.normalized, LookoutDirection) > -0.2f) return false;
-
-        foreach (Vector3 point in StartPath)
+        int nearest = 0;
+        for (int i = 1; i < StartPath.Length; i++)
         {
-            if (GetDistance(p, point) < Width) return true;
+            if (GetDistance(p, StartPath[i]) < GetDistance(p, StartPath[nearest])) nearest = i;
         }
 
-        return false;
+        return GetWallRate(p, LookoutDistances[nearest]) > 0.5f && GetDistance(p, StartPath[nearest]) < Width;
     }
 
     /// <summary>
@@ -496,14 +509,16 @@ public static class IslandShape
         const float CliffSlopeWidth = 10f;  // 外側の断崖の厚み
         float totalWeight = 0f;
         float totalHeight = 0f;
+        float totalDistance = 0f;
         float nearest = float.MaxValue;
-        foreach (Vector3 point in StartPath)
+        for (int i = 0; i < StartPath.Length; i++)
         {
-            // 近い点ほど強く混ぜる。一番近い点の高さだけを使うと、小道の曲がりの内側に段差ができる
-            float distance = GetDistance(p, point);
+            // 近い点ほど強く混ぜる。一番近い点の値だけを使うと、小道の曲がりの内側に段差ができる
+            float distance = GetDistance(p, StartPath[i]);
             float weight = 1f / ((distance * distance + 25f) * (distance * distance + 25f));
             totalWeight += weight;
-            totalHeight += weight * point.y;
+            totalHeight += weight * StartPath[i].y;
+            totalDistance += weight * LookoutDistances[i];
             nearest = Mathf.Min(nearest, distance);
         }
 
@@ -513,24 +528,46 @@ public static class IslandShape
         // 崖の線を揺らして、まっすぐな壁に見えないようにする
         nearest += (GetFbm(p * 0.11f + new Vector2(40f, 90f)) - 0.5f) * 4f;
 
-        // 小道の両側と始まりの場所の後ろは岩壁で囲み、高台に出る所で壁をなくす
-        float behind = -Vector2.Dot(p - new Vector2(Lookout.x, Lookout.z), LookoutDirection);
-        // 右側は、下り道へ近道できないように、壁を高台のすぐ横まで延ばす
-        float right = Vector2.Dot(p - new Vector2(Lookout.x, Lookout.z), new Vector2(LookoutDirection.y, -LookoutDirection.x));
-        float wallStart = Mathf.Lerp(8f, 2.5f, Mathf.SmoothStep(0f, 1f, (right - 4f) / 6f));
-        float wall = Mathf.SmoothStep(0f, 1f, (behind - wallStart) / 4f);
-        // 高台のすぐ手前の右側は、壁を小道に寄せる。離れていると、下り道との間の壁が薄くなって通り抜けられる
-        float narrowRate = Mathf.SmoothStep(0f, 1f, (right - 4f) / 6f) * (1f - Mathf.SmoothStep(0f, 1f, (GetDistance(p, Lookout) - 16f) / 10f));
-        float floorWidth = Mathf.Lerp(FloorWidth, 6f, narrowRate);
-        float height = totalHeight / totalWeight + WallHeight * wall * Mathf.SmoothStep(0f, 1f, (nearest - floorWidth) / WallWidth);
+        float wall = GetWallRate(p, totalDistance / totalWeight);
+        float height = totalHeight / totalWeight + WallHeight * wall * Mathf.SmoothStep(0f, 1f, (nearest - FloorWidth) / WallWidth);
 
         // 町と山の側だけ、崖のふちを高台の近くに寄せる。遠いと、足元の地面が町を隠してしまう
-        float front = Mathf.SmoothStep(0f, 1f, (-behind / Mathf.Max(1f, GetDistance(p, Lookout)) - 0.2f) / 0.5f);
-        float cliffStart = Mathf.Lerp(Mathf.Lerp(13f, 21f, wall), 5f, front);
+        Vector2 local = p - new Vector2(Lookout.x, Lookout.z);
+        float front = Mathf.SmoothStep(0f, 1f, (Vector2.Dot(local.normalized, LookoutDirection) - 0.2f) / 0.5f);
+        float cliffStart = Mathf.Lerp(Mathf.Lerp(13f, 5f, front), 21f, wall);
         rate = 1f - Mathf.SmoothStep(0f, 1f, (nearest - cliffStart) / CliffSlopeWidth);
         // 島のふちの崖にかからないように、手前で平地の高さへ戻す。かかると、島の岩の形まで変わってしまう
-        rate *= Mathf.SmoothStep(0f, 1f, (GetEdgeDistance(p) - CliffWidth - 3f) / 12f);
+        rate *= Mathf.SmoothStep(0f, 1f, (GetEdgeDistance(p) - CliffWidth - 3f) / 8f);
         return (height - GroundHeight) * rate;
+    }
+
+    /// <summary> 始まりの岬と、その付け根なら true を返す </summary>
+    public static bool IsCape(Vector2 p)
+    {
+        const float RootWidth = 65f;        // 元の島のふちから何m内側までを、岬に含めるか。高台からの下り道も含める
+        return GetCapeRate(Mathf.Atan2(p.y, p.x)) > 0f && p.magnitude > IslandRadius - RootWidth;
+    }
+
+    /// <summary>
+    /// 始まりの小道を囲む岩壁の高さの割合を返す。高台に出る所で 0 になる。lookoutDistance は、近くの小道から高台までの道のり。<br/>
+    /// 山のある右側は、高台のすぐ手前まで壁を残す。先に町だけが見え、進むと風車と山が見えてくるようにするため
+    /// </summary>
+    private static float GetWallRate(Vector2 p, float lookoutDistance)
+    {
+        // 小道は東から高台に着くため、右側は北になる
+        float right = Mathf.SmoothStep(0f, 1f, (p.y - Lookout.z) / 8f);
+        float wall = Mathf.SmoothStep(0f, 1f, (lookoutDistance - Mathf.Lerp(12f, 5f, right)) / 5f);
+        // 高台の近くでは、高台より西に壁を作らない。町と風車が隠れてしまうため
+        float near = 1f - Mathf.SmoothStep(0f, 1f, (GetDistance(p, Lookout) - 32f) / 12f);
+        return wall * Mathf.Lerp(1f, Mathf.SmoothStep(0f, 1f, (p.x - Lookout.x - 1f) / 5f), near);
+    }
+
+    /// <summary> 始まりの小道の点ごとに、小道に沿って高台まで歩く距離を返す </summary>
+    private static float[] GetLookoutDistances()
+    {
+        var distances = new float[StartPath.Length];
+        for (int i = StartPath.Length - 2; i >= 0; i--) distances[i] = distances[i + 1] + Vector3.Distance(StartPath[i], StartPath[i + 1]);
+        return distances;
     }
 
     /// <summary> 細かい凸凹を除いた、大まかな高さを返す。道の高さの基準になる </summary>

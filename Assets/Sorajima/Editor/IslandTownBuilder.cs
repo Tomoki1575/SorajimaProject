@@ -505,8 +505,19 @@ public static class IslandTownBuilder
     {
         Transform lookout = IslandBuilder.CreateGroup("Lookout", root, Vector3.zero);
         Vector3 At(float x, float z) => IslandBuilder.ToGround(terrain, new Vector2(IslandShape.Lookout.x + x, IslandShape.Lookout.z + z));
-        Place("Bench", lookout, At(-4.5f, -7f), -50f);
-        Place("Signpost", lookout, At(6.5f, 2f), 0f);
+        Place("Bench", lookout, At(1f, -6.5f), -75f);
+        Place("Signpost", lookout, At(6f, 5.5f), 0f);
+
+        // 着いた時に、町から山までが1画面に入る向きへ、カメラが回る範囲
+        const float ViewRadius = 4.5f;
+        Transform view = IslandBuilder.CreateGroup("LookoutView", lookout, IslandShape.Lookout);
+        view.rotation = Quaternion.LookRotation(new Vector3(IslandShape.LookoutDirection.x, 0f, IslandShape.LookoutDirection.y));
+        // カメラの壁よけが、見えない範囲に反応しないようにする
+        view.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+        var area = view.gameObject.AddComponent<SphereCollider>();
+        area.isTrigger = true;
+        area.radius = ViewRadius;
+        IslandBuilder.SetReference(view.gameObject.AddComponent<ViewTriggerScript>(), "followCamera", Object.FindAnyObjectByType<ThirdPersonCameraScript>());
     }
 
     private static void PlaceMountainHut(Transform root, Terrain terrain)

@@ -127,8 +127,8 @@ public static class IslandBuilder
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = new Color(0.72f, 0.88f, 1f);
-        RenderSettings.fogStartDistance = 120f;
-        RenderSettings.fogEndDistance = 1500f;
+        RenderSettings.fogStartDistance = 90f;
+        RenderSettings.fogEndDistance = 900f;
 
         // テンプレートの 50m のままだと、少し先の木の影が急に消えて見えるため伸ばす
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
@@ -498,7 +498,7 @@ public static class IslandBuilder
         // 山のふもとの森
         PlaceForest(terrain, prefabs, nature.transform, random, Rect.MinMaxRect(20f, -80f, 200f, 100f), tryCount: 9000, p => IslandShape.GetForestRate(p) >= 0.5f);
         // 始まりの小道の森。乱数を分けて、ここを変えても他の木が動かないようにする
-        PlaceForest(terrain, prefabs, nature.transform, new System.Random(RandomSeed + 1), Rect.MinMaxRect(30f, -215f, 165f, -120f), tryCount: 6000, IslandShape.IsStartForest);
+        PlaceForest(terrain, prefabs, nature.transform, new System.Random(RandomSeed + 1), Rect.MinMaxRect(205f, -155f, 295f, -5f), tryCount: 6000, IslandShape.IsStartForest);
         return nature;
     }
 
